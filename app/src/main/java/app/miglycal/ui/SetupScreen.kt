@@ -85,7 +85,7 @@ fun FirstRunSetupScreen(vm: AppViewModel) {
             Spacer(Modifier.size(14.dp))
             Prompt("Configuração inicial")
             Txt(
-                "Escolhe a língua, a cor e as pastas onde guardas a tua música.",
+                "Escolhe a língua e a cor. Adicionar pastas é opcional; podes fazê-lo mais tarde nas Definições.",
                 color = p.dim,
                 size = 12.sp,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -109,22 +109,21 @@ fun FirstRunSetupScreen(vm: AppViewModel) {
                 }
             }
 
-            SetupCard("Pastas de música") {
+            SetupCard("Pastas de música (opcional)") {
                 MusicFoldersPicker(vm, showTitle = false)
             }
 
             Spacer(Modifier.size(12.dp))
             Btn(
-                "Começar a usar o Miglycal",
+                if (folders.isEmpty()) "Continuar sem selecionar pasta" else "Começar a usar o Miglycal",
                 { vm.completeSetup() },
                 active = true,
-                enabled = folders.isNotEmpty(),
                 size = 14.sp,
                 modifier = Modifier.fillMaxWidth(),
             )
             if (folders.isEmpty()) {
                 Txt(
-                    "> Escolhe pelo menos uma pasta de música para continuar.",
+                    "> Podes adicionar uma pasta mais tarde em Definições. A biblioteca fica vazia até escolheres uma fonte.",
                     color = p.dim,
                     size = 11.sp,
                     modifier = Modifier.padding(top = 8.dp),
@@ -149,7 +148,7 @@ private fun SetupCard(title: String, content: @Composable ColumnScope.() -> Unit
     }
 }
 
-/** Opens Android's system folder picker; only the selected folder is used. */
+/** Optional Android SAF folder picker. Devices without a document picker can still use the app. */
 @Composable
 fun MusicFoldersPicker(vm: AppViewModel, showTitle: Boolean = true) {
     val p = LocalPal.current
@@ -170,14 +169,23 @@ fun MusicFoldersPicker(vm: AppViewModel, showTitle: Boolean = true) {
 
     if (showTitle) Section("music folders")
     Txt(
-        "Music and video files inside these folders appear in your library. Use this picker for a USB pen or SD card; access is limited to the folders you select.",
+        "As faixas e vídeos das pastas escolhidas aparecem na biblioteca. A seleção de pastas depende de o Android TV ter um seletor de documentos instalado.",
         color = p.dim,
         size = 11.sp,
     )
     Spacer(Modifier.size(5.dp))
-    Btn("add folder", { picker.launch(null) }, active = true)
+    Btn(
+        "tentar escolher pasta",
+        {
+            pickerError = null
+            runCatching { picker.launch(null) }.onFailure {
+                pickerError = "Este dispositivo não disponibiliza um seletor de pastas. Podes continuar sem escolher uma pasta."
+            }
+        },
+        active = true,
+    )
     if (folders.isEmpty()) {
-        Txt("> no folders selected.", color = p.dim, size = 11.sp)
+        Txt("> nenhuma pasta selecionada. Podes adicionar uma mais tarde.", color = p.dim, size = 11.sp)
     } else {
         folders.sorted().forEach { path ->
             Row(
@@ -188,7 +196,7 @@ fun MusicFoldersPicker(vm: AppViewModel, showTitle: Boolean = true) {
                     Txt(Library.shortPath(path), color = p.text, size = 11.sp, maxLines = 2)
                 }
                 Btn(
-                    "remove",
+                    "remover",
                     { vm.removeMusicFolder(path) },
                     enabled = folders.size > 1,
                     size = 10.sp,
@@ -196,9 +204,8 @@ fun MusicFoldersPicker(vm: AppViewModel, showTitle: Boolean = true) {
             }
             Rule()
         }
-        if (folders.size == 1) {
-            Txt("Choose at least one source to populate the library.", color = p.dim, size = 10.sp)
-        }
     }
-    pickerError?.let { Txt("> $it", color = p.text, size = 11.sp) }
+    pickerError?.let {
+        Txt("> $it", color = p.text, size = 11.sp, modifier = Modifier.padding(top = 6.dp))
+    }
 }
