@@ -102,9 +102,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         language.value = safe
     }
 
-    private fun readAccent(value: String): Color = runCatching {
-        Color(android.graphics.Color.parseColor(value))
-    }.getOrElse { Accent.from(value).color }
+    private fun readAccent(value: String): Color =
+        Accent.entries.firstOrNull { it.key == value }?.color
+            ?: runCatching { Color(android.graphics.Color.parseColor(value)) }
+                .getOrElse { Accent.GREEN.color }
 
     fun setAccent(value: Color) {
         val argb = value.toArgb()
