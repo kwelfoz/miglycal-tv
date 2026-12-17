@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -25,8 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.miglycal.AppViewModel
 import app.miglycal.data.Track
@@ -46,37 +43,29 @@ fun MiglycalApp(vm: AppViewModel, hasPermission: Boolean, requestPermission: () 
     val accent by vm.accent.collectAsState()
     val language by vm.language.collectAsState()
     val configuration = LocalConfiguration.current
-    val systemDensity = LocalDensity.current
 
-    // TV boxes sometimes expose a very small logical viewport. Scale dp/sp together
-    // and keep an overscan-safe margin so headings, controls and lists stay on screen.
-    val uiScale = when {
-        configuration.screenHeightDp <= 480 -> 0.82f
-        configuration.screenHeightDp <= 540 -> 0.88f
-        configuration.screenHeightDp <= 650 -> 0.92f
-        configuration.screenHeightDp <= 760 -> 0.96f
-        else -> 1f
+    // Keep Android's native density so text and edges are rendered sharply.
+    // Adapt only the safe margins to the logical TV viewport instead of scaling
+    // every dp/sp value, which can introduce fractional rendering and soft text.
+    val horizontalInset = when {
+        configuration.screenWidthDp < 800 -> 20.dp
+        configuration.screenWidthDp < 1200 -> 32.dp
+        else -> 44.dp
     }
+    val verticalInset = if (configuration.screenHeightDp < 540) 10.dp else 18.dp
 
-    CompositionLocalProvider(
-        LocalDensity provides Density(
-            density = systemDensity.density * uiScale,
-            fontScale = systemDensity.fontScale,
-        ),
-    ) {
-        MiglycalTheme(accent, language) {
-            val p = LocalPal.current
-            Box(
-                Modifier.fillMaxSize()
-                    .background(p.bg)
-                    .padding(horizontal = 20.dp, vertical = 10.dp),
-            ) {
-                val setupCompleted by vm.setupCompleted.collectAsState()
-                when {
-                    !setupCompleted -> FirstRunSetupScreen(vm)
-                    !hasPermission -> Box(Modifier.statusBarsPadding().navigationBarsPadding()) { PermissionScreen(requestPermission) }
-                    else -> MainShell(vm)
-                }
+    MiglycalTheme(accent, language) {
+        val p = LocalPal.current
+        Box(
+            Modifier.fillMaxSize()
+                .background(p.bg)
+                .padding(horizontal = horizontalInset, vertical = verticalInset),
+        ) {
+            val setupCompleted by vm.setupCompleted.collectAsState()
+            when {
+                !setupCompleted -> FirstRunSetupScreen(vm)
+                !hasPermission -> Box(Modifier.statusBarsPadding().navigationBarsPadding()) { PermissionScreen(requestPermission) }
+                else -> MainShell(vm)
             }
         }
     }
