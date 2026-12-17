@@ -1,5 +1,6 @@
 package app.miglycal.ui
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -28,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -153,21 +155,23 @@ private fun SetupCard(title: String, content: @Composable ColumnScope.() -> Unit
 fun MusicFoldersPicker(vm: AppViewModel, showTitle: Boolean = true) {
     val p = LocalPal.current
     val folders by vm.musicFolders.collectAsState()
+    val context = LocalContext.current
     var pickerError by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        val path = Library.pathFromTreeUri(uri)
-        if (path == null) {
-            pickerError = "This folder location is not supported. Choose a folder in shared internal storage or an SD card."
-        } else {
-            pickerError = null
-            vm.addMusicFolder(path)
+        runCatching {
+            context.contentResolver.takePersistableUriPermission(
+                uri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
         }
+        pickerError = null
+        vm.addMusicFolder(uri.toString())
     }
 
     if (showTitle) Section("music folders")
     Txt(
-        "Only audio files inside these folders will appear in your library. Android opens its own folder picker; no broad storage permission is needed for selecting a folder.",
+        "Music and video files inside these folders appear in your library. Use this picker for a USB pen or SD card; access is limited to the folders you select.",
         color = p.dim,
         size = 11.sp,
     )
@@ -194,7 +198,7 @@ fun MusicFoldersPicker(vm: AppViewModel, showTitle: Boolean = true) {
             Rule()
         }
         if (folders.size == 1) {
-            Txt("Keep at least one folder selected.", color = p.dim, size = 10.sp)
+            Txt("Choose at least one source to populate the library.", color = p.dim, size = 10.sp)
         }
     }
     pickerError?.let { Txt("> $it", color = p.text, size = 11.sp) }

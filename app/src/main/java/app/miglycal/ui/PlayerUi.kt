@@ -37,6 +37,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import app.miglycal.AppViewModel
 import app.miglycal.data.AudioInfo
 import app.miglycal.data.ArtistNames
@@ -91,6 +95,7 @@ fun MiniPlayer(vm: AppViewModel, onOpen: () -> Unit) {
 
 // ----------------------------------------------------------------- leitor grande
 
+@OptIn(UnstableApi::class)
 @Composable
 fun FullPlayer(vm: AppViewModel, onClose: () -> Unit, onTags: (String) -> Unit, onArtist: (String) -> Unit, onAlbum: () -> Unit) {
     val p = LocalPal.current
@@ -120,10 +125,22 @@ fun FullPlayer(vm: AppViewModel, onClose: () -> Unit, onTags: (String) -> Unit, 
         }
 
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (showLyrics && path != null) {
-                LyricsView(path, pos) { vm.player.seekTo(it) }
-            } else {
-                CoverImage(path, Modifier.aspectRatio(1f))
+            val extension = path?.substringBefore('?')?.substringAfterLast('.', "")?.lowercase().orEmpty()
+            val video = extension in setOf("mp4", "mkv", "avi", "mov", "m4v", "webm", "ts", "m2ts", "mpg", "mpeg", "3gp")
+            when {
+                showLyrics && path != null -> LyricsView(path, pos) { vm.player.seekTo(it) }
+                video -> AndroidView(
+                    factory = { context ->
+                        PlayerView(context).apply {
+                            useController = false
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        }
+                    },
+                    update = { it.player = vm.player.currentPlayer() },
+                    modifier = Modifier.fillMaxSize(),
+                )
+                else -> CoverImage(path, Modifier.aspectRatio(1f))
             }
         }
 

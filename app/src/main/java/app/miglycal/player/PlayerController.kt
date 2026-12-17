@@ -123,6 +123,9 @@ class PlayerController(private val ctx: Context) {
 
     fun position(): Long = mc?.currentPosition ?: 0L
 
+    /** Active Media3 player, used only to attach the TV video surface. */
+    fun currentPlayer(): Player? = mc
+
     fun release() {
         mc?.removeListener(listener)
         future?.let { MediaController.releaseFuture(it) }
