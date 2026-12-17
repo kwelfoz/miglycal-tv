@@ -90,7 +90,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun completeSetup() {
-        if (musicFolders.value.isEmpty()) return
         store.setupCompleted = true
         setupCompleted.value = true
         refresh()
