@@ -7,6 +7,7 @@ import android.os.Environment
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,9 +82,24 @@ fun LibraryScreen(
     val loading by vm.loading.collectAsState()
     val st by vm.player.state.collectAsState()
     var view by rememberSaveable { mutableStateOf("pastas") }
+    var selectedGenre by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf("") }
     var blockAsk by remember { mutableStateOf<String?>(null) }
+
     val folders = remember(tracks) { tracks.groupBy { it.folder }.entries.sortedBy { it.key.lowercase() } }
+    val audioTracks = remember(tracks) { tracks.filterNot { it.isVideo } }
+    val albums = remember(audioTracks) {
+        audioTracks.groupBy { it.album.ifBlank { "desconhecido" } }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    }
+    val artists = remember(audioTracks) {
+        audioTracks.flatMap { track ->
+            app.miglycal.data.ArtistNames.split(track.artist).map { artist -> artist to track }
+        }.groupBy({ it.first }, { it.second }).toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    }
+    val genres = remember(audioTracks) {
+        audioTracks.filter { it.genre.isNotBlank() }
+            .groupBy { it.genre.trim() }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    }
     val folderIndex = remember(folders) {
         FuzzySearch.index(folders) { entry ->
             listOf(entry.key) + entry.value.flatMap { listOf(it.title, it.artist, it.album) }
@@ -91,76 +107,160 @@ fun LibraryScreen(
     }
     val visibleFolders = remember(folderIndex, search) { folderIndex.search(search) }
     val sorted = remember(tracks) { tracks.sortedBy { it.title.lowercase() } }
-    val trackIndex = remember(sorted) { FuzzySearch.index(sorted) { listOf(it.title, it.artist, it.album) } }
+    val trackIndex = remember(sorted) { FuzzySearch.index(sorted) { listOf(it.title, it.artist, it.album, it.genre) } }
     val visibleTracks = remember(trackIndex, search) { trackIndex.search(search) }
+    val visibleAudio = remember(audioTracks, search) {
+        if (search.isBlank()) audioTracks
+        else audioTracks.filter { track ->
+            listOf(track.title, track.artist, track.album, track.genre).any { it.contains(search, true) }
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
-        Prompt("biblioteca") { Btn(if (loading) "..." else "rescan", { vm.refresh() }) }
-        Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Btn("pastas", { view = "pastas" }, active = view == "pastas")
-            Btn("tudo", { view = "tudo" }, active = view == "tudo")
+        Prompt("biblioteca") { Btn(if (loading) "..." else "rescan", { vm.refresh() }, enabled = !loading) }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            listOf("pastas", "tudo", "álbuns", "artistas", "géneros").forEach { tab ->
+                Btn(tab, { view = tab; selectedGenre = "" }, active = view == tab)
+            }
             Spacer(Modifier.weight(1f))
-            Txt(
-                "${tracks.size} faixas · ${folders.size} pastas",
-                color = p.dim, size = 11.sp, modifier = Modifier.padding(end = 6.dp),
-            )
+            Txt(tracks.size.toString() + " ficheiros", color = p.dim, size = 11.sp, modifier = Modifier.padding(end = 8.dp))
         }
         TermField("pesquisa", search, { search = it }, modifier = Modifier.padding(horizontal = 16.dp))
         Rule()
-        if (tracks.isEmpty()) {
-            Txt(
-                if (loading) "> a procurar música..." else "> nenhuma faixa flac/mp3 encontrada.",
-                color = p.dim, modifier = Modifier.padding(16.dp),
-            )
-        } else if (view == "pastas") {
-            if (visibleFolders.isEmpty()) {
-                Txt("> sem resultados para esta pesquisa.", color = p.dim, modifier = Modifier.padding(16.dp))
-            }
-            LazyColumn(Modifier.fillMaxSize()) {
-                items(visibleFolders, key = { it.key }) { entry ->
-                    val folder = entry.key
-                    Row(
-                        Modifier.fillMaxWidth().clickable { openFolder(folder) }.padding(start = 16.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-                            Txt(Library.shortPath(folder), color = p.accent, maxLines = 1)
-                            Txt("${entry.value.size} faixas", color = p.dim, size = 11.sp)
+
+        when (view) {
+            "pastas" -> {
+                if (visibleFolders.isEmpty()) {
+                    Txt(if (loading) "> a analisar fontes..." else "> não foram encontrados ficheiros.", color = p.dim, modifier = Modifier.padding(16.dp))
+                }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(visibleFolders, key = { it.key }) { entry ->
+                        val folder = entry.key
+                        Row(
+                            Modifier.fillMaxWidth().clickable { openFolder(folder) }.focusable().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Txt(Library.shortPath(folder), color = p.accent, maxLines = 1)
+                                Txt(entry.value.size.toString() + " ficheiros", color = p.dim, size = 11.sp)
+                            }
+                            Txt("abrir  >", color = p.dim, size = 11.sp)
                         }
-                        Btn("bloquear", { blockAsk = folder }, size = 11.sp)
+                        Rule()
                     }
-                    Rule()
                 }
             }
-        } else {
-            if (visibleTracks.isEmpty()) {
-                Txt("> sem resultados para esta pesquisa.", color = p.dim, modifier = Modifier.padding(16.dp))
+            "álbuns" -> {
+                val visible = albums.filter { (name, list) ->
+                    search.isBlank() || name.contains(search, true) || list.any { it.artist.contains(search, true) }
+                }
+                if (visible.isEmpty()) Txt("> não foram encontrados álbuns.", color = p.dim, modifier = Modifier.padding(16.dp))
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(visible.entries.toList(), key = { it.key }) { entry ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { entry.value.firstOrNull()?.let(openAlbum) }.focusable().padding(horizontal = 18.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Txt(entry.key, color = p.accent, bold = true, maxLines = 1)
+                                Txt(entry.value.firstOrNull()?.artist.orEmpty(), color = p.dim, size = 11.sp, maxLines = 1)
+                            }
+                            Txt(entry.value.size.toString() + " faixas", color = p.dim, size = 11.sp)
+                        }
+                        Rule()
+                    }
+                }
             }
-            LazyColumn(Modifier.fillMaxSize()) {
-                itemsIndexed(visibleTracks, key = { _, t -> t.path }) { i, t ->
-                    TrackRow(
-                        label = "",
-                        track = t,
-                        playing = st.path == t.path,
-                        onClick = { vm.playTracks(visibleTracks, i) },
-                        menu = listOf(
-                            "adicionar à playlist" to { addToPlaylist(listOf(t)) },
-                            "editar etiquetas" to { openTags(t) },
-                        ),
-                        onArtistClick = openArtist,
-                        onAlbumClick = openAlbum,
-                    )
+            "artistas" -> {
+                val visible = artists.filter { (name, list) ->
+                    search.isBlank() || name.contains(search, true) || list.any { it.title.contains(search, true) }
+                }
+                if (visible.isEmpty()) Txt("> não foram encontrados artistas.", color = p.dim, modifier = Modifier.padding(16.dp))
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(visible.entries.toList(), key = { it.key }) { entry ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { openArtist(entry.key) }.focusable().padding(horizontal = 18.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Txt(entry.key, color = p.accent, bold = true, modifier = Modifier.weight(1f), maxLines = 1)
+                            Txt(entry.value.size.toString() + " faixas", color = p.dim, size = 11.sp)
+                        }
+                        Rule()
+                    }
+                }
+            }
+            "géneros" -> {
+                val visible = genres.filter { (name, list) ->
+                    search.isBlank() || name.contains(search, true) || list.any { it.title.contains(search, true) }
+                }
+                if (visible.isEmpty()) Txt("> não existem géneros nas etiquetas dos ficheiros.", color = p.dim, modifier = Modifier.padding(16.dp))
+                LazyColumn(Modifier.fillMaxSize()) {
+                    items(visible.entries.toList(), key = { it.key }) { entry ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { selectedGenre = entry.key; view = "género" }.focusable().padding(horizontal = 18.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Txt(entry.key, color = p.accent, bold = true, modifier = Modifier.weight(1f))
+                            Txt(entry.value.size.toString() + " faixas", color = p.dim, size = 11.sp)
+                        }
+                        Rule()
+                    }
+                }
+            }
+            "género" -> {
+                val genreTracks = visibleAudio.filter { it.genre.equals(selectedGenre, true) }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Btn("< géneros", { view = "géneros"; selectedGenre = "" })
+                    Txt(selectedGenre, color = p.accent, bold = true)
+                    Spacer(Modifier.weight(1f))
+                    Txt(genreTracks.size.toString() + " faixas", color = p.dim, size = 11.sp)
+                }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    itemsIndexed(genreTracks, key = { _, track -> track.uri }) { index, track ->
+                        TrackRow(
+                            label = (index + 1).toString().padStart(2, '0'),
+                            track = track,
+                            playing = st.path == track.path,
+                            onClick = { vm.playTracks(genreTracks, index) },
+                            menu = listOf("adicionar à playlist" to { addToPlaylist(listOf(track)) }),
+                            onArtistClick = openArtist,
+                            onAlbumClick = openAlbum,
+                            showCover = false,
+                        )
+                        Rule()
+                    }
+                }
+            }
+            else -> {
+                val list = if (view == "tudo") visibleTracks else visibleAudio
+                if (list.isEmpty()) {
+                    Txt(if (loading) "> a procurar ficheiros..." else "> não foram encontrados ficheiros.", color = p.dim, modifier = Modifier.padding(16.dp))
+                }
+                LazyColumn(Modifier.fillMaxSize()) {
+                    itemsIndexed(list, key = { _, track -> track.uri }) { index, track ->
+                        TrackRow(
+                            label = (index + 1).toString().padStart(2, '0'),
+                            track = track,
+                            playing = st.path == track.path,
+                            onClick = { vm.playTracks(list, index) },
+                            menu = listOf("adicionar à playlist" to { addToPlaylist(listOf(track)) }),
+                            onArtistClick = openArtist,
+                            onAlbumClick = if (track.isVideo) null else openAlbum,
+                            showCover = false,
+                        )
+                        Rule()
+                    }
                 }
             }
         }
     }
 
-    blockAsk?.let { f ->
+    blockAsk?.let { folder ->
         ConfirmDialog(
             title = "bloquear pasta",
-            body = "${Library.shortPath(f)}\n\nas faixas desta pasta (e subpastas) deixam de aparecer na biblioteca. podes desbloquear nas definições.",
+            body = Library.shortPath(folder) + "\n\nOs ficheiros desta pasta deixam de aparecer na biblioteca.",
             okLabel = "bloquear",
-            onOk = { vm.block(f); blockAsk = null },
+            onOk = { vm.block(folder); blockAsk = null },
             onDismiss = { blockAsk = null },
         )
     }
@@ -437,8 +537,6 @@ fun SettingsScreen(vm: AppViewModel) {
                     }
                 }
             }
-            AccentColorPicker(accent, vm::setAccent)
-
             MusicFoldersPicker(vm)
 
             Section("pastas bloqueadas")
@@ -455,7 +553,7 @@ fun SettingsScreen(vm: AppViewModel) {
 
             Section("sobre")
             Txt("miglycal v${BuildConfig.VERSION_NAME}", color = p.dim)
-            Txt("flac // mp3", color = p.dim, size = 11.sp)
+            Txt("áudio + vídeo · USB · SD · SMB · HTTP · RTSP", color = p.dim, size = 11.sp)
         }
     }
 }

@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -107,6 +108,7 @@ fun Btn(
     size: TextUnit = 13.sp,
 ) {
     val p = LocalPal.current
+    var focused by remember { mutableStateOf(false) }
     val fg = when {
         !enabled -> p.dim.copy(alpha = 0.5f)
         active -> p.bg
@@ -114,12 +116,14 @@ fun Btn(
     }
     Box(
         modifier
-            .background(if (active) p.accent else Color.Transparent)
+            .onFocusChanged { focused = it.isFocused }
+            .background(if (active) p.accent else if (focused) p.surfaceHi else Color.Transparent)
+            .then(if (focused) Modifier.border(2.dp, p.accent) else Modifier)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 5.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Txt("[$label]", color = fg, size = size, bold = active)
+        Txt("[$label]", color = fg, size = size, bold = active || focused)
     }
 }
 
@@ -254,10 +258,13 @@ fun TrackRow(
 ) {
     val p = LocalPal.current
     var open by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
-            .background(if (playing) p.surface else Color.Transparent)
+            .onFocusChanged { focused = it.isFocused }
+            .background(if (playing) p.surface else if (focused) p.surfaceHi else Color.Transparent)
+            .then(if (focused) Modifier.border(2.dp, p.accent) else Modifier)
             .clickable(onClick = onClick)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -490,7 +497,7 @@ fun NavBar(current: String, onSelect: (String) -> Unit, modifier: Modifier = Mod
     Column(modifier.background(p.bg)) {
         Rule()
         Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            listOf("biblioteca", "playlists", "definições").forEach {
+            listOf("biblioteca", "rede", "playlists", "definições").forEach {
                 Btn(it, { onSelect(it) }, active = it == current)
             }
         }

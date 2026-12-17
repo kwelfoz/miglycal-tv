@@ -107,7 +107,6 @@ fun FirstRunSetupScreen(vm: AppViewModel) {
                         }
                     }
                 }
-                AccentColorPicker(accent, vm::setAccent)
             }
 
             SetupCard("Pastas de música") {

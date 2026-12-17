@@ -111,6 +111,7 @@ private fun MainShell(vm: AppViewModel) {
                             openArtist = { stack.add(DArtist(it)) },
                             openAlbum = ::openAlbum,
                         )
+                        "rede" -> NetworkScreen { track -> vm.playTracks(listOf(track), 0) }
                         "playlists" -> PlaylistsScreen(vm) { stack.add(DPlaylist(it)) }
                         else -> SettingsScreen(vm)
                     }
