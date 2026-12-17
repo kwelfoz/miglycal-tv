@@ -14,7 +14,7 @@
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:banner="@drawable/miglycal_tv_banner"
+        android:banner="@drawable/miglycal_brand_banner"
         android:label="@string/app_name"
         android:theme="@style/Theme.Miglycal">
         <activity
