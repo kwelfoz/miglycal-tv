@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -22,6 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import app.miglycal.AppViewModel
 import app.miglycal.data.Track
 import app.miglycal.data.AlbumNames
@@ -39,14 +45,38 @@ data class DAlbumTags(val album: String, val tracks: List<Track>) : Detail
 fun MiglycalApp(vm: AppViewModel, hasPermission: Boolean, requestPermission: () -> Unit) {
     val accent by vm.accent.collectAsState()
     val language by vm.language.collectAsState()
-    MiglycalTheme(accent, language) {
-        val p = LocalPal.current
-        Box(Modifier.fillMaxSize().background(p.bg)) {
-            val setupCompleted by vm.setupCompleted.collectAsState()
-            when {
-                !setupCompleted -> FirstRunSetupScreen(vm)
-                !hasPermission -> Box(Modifier.statusBarsPadding().navigationBarsPadding()) { PermissionScreen(requestPermission) }
-                else -> MainShell(vm)
+    val configuration = LocalConfiguration.current
+    val systemDensity = LocalDensity.current
+
+    // TV boxes sometimes expose a very small logical viewport. Scale dp/sp together
+    // and keep an overscan-safe margin so headings, controls and lists stay on screen.
+    val uiScale = when {
+        configuration.screenHeightDp <= 480 -> 0.82f
+        configuration.screenHeightDp <= 540 -> 0.88f
+        configuration.screenHeightDp <= 650 -> 0.92f
+        configuration.screenHeightDp <= 760 -> 0.96f
+        else -> 1f
+    }
+
+    CompositionLocalProvider(
+        LocalDensity provides Density(
+            density = systemDensity.density * uiScale,
+            fontScale = systemDensity.fontScale,
+        ),
+    ) {
+        MiglycalTheme(accent, language) {
+            val p = LocalPal.current
+            Box(
+                Modifier.fillMaxSize()
+                    .background(p.bg)
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+            ) {
+                val setupCompleted by vm.setupCompleted.collectAsState()
+                when {
+                    !setupCompleted -> FirstRunSetupScreen(vm)
+                    !hasPermission -> Box(Modifier.statusBarsPadding().navigationBarsPadding()) { PermissionScreen(requestPermission) }
+                    else -> MainShell(vm)
+                }
             }
         }
     }
