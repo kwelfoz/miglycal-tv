@@ -40,7 +40,6 @@ import app.miglycal.data.Library
 @Composable
 fun FirstRunSetupScreen(vm: AppViewModel) {
     val p = LocalPal.current
-    val folders by vm.musicFolders.collectAsState()
     val accent by vm.accent.collectAsState()
     val language by vm.language.collectAsState()
     var showSetup by rememberSaveable { mutableStateOf(false) }
@@ -85,7 +84,7 @@ fun FirstRunSetupScreen(vm: AppViewModel) {
             Spacer(Modifier.size(14.dp))
             Prompt("Configuração inicial")
             Txt(
-                "Escolhe a língua e a cor. Adicionar pastas é opcional; podes fazê-lo mais tarde nas Definições.",
+                "Escolhe a língua e a cor. Não precisas de selecionar uma pasta para começar; podes adicionar as tuas pastas mais tarde nas Definições.",
                 color = p.dim,
                 size = 12.sp,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -109,26 +108,28 @@ fun FirstRunSetupScreen(vm: AppViewModel) {
                 }
             }
 
-            SetupCard("Pastas de música (opcional)") {
-                MusicFoldersPicker(vm, showTitle = false)
+            SetupCard("Biblioteca") {
+                Txt(
+                    "A escolha de pastas é opcional. Podes configurar as fontes de música em Definições depois de terminares esta instalação.",
+                    color = p.dim,
+                    size = 11.sp,
+                )
             }
 
             Spacer(Modifier.size(12.dp))
             Btn(
-                if (folders.isEmpty()) "Continuar sem selecionar pasta" else "Começar a usar o Miglycal",
+                "Começar a usar o Miglycal",
                 { vm.completeSetup() },
                 active = true,
                 size = 14.sp,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (folders.isEmpty()) {
-                Txt(
-                    "> Podes adicionar uma pasta mais tarde em Definições. A biblioteca fica vazia até escolheres uma fonte.",
-                    color = p.dim,
-                    size = 11.sp,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
-            }
+            Txt(
+                "> Podes continuar sem escolher nenhuma pasta. A biblioteca fica vazia até adicionares uma fonte.",
+                color = p.dim,
+                size = 11.sp,
+                modifier = Modifier.padding(top = 8.dp),
+            )
             Spacer(Modifier.size(28.dp))
         }
     }
