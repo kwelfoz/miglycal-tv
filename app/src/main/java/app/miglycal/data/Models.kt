@@ -11,6 +11,8 @@ data class Track(
     val artist: String,
     val album: String,
     val durationMs: Long,
+    val genre: String = "",
+    val isVideo: Boolean = false,
 )
 
 data class Playlist(

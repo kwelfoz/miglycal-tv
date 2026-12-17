@@ -44,13 +44,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var pendingAccent: String? = null
 
     /** Faixas visíveis (sem as pastas bloqueadas). */
-    val tracks: StateFlow<List<Track>> = combine(all, blocked, musicFolders) { a, b, folders ->
-        a.filter { t ->
-            folders.any { root ->
-                val normalized = root.trimEnd('/')
-                t.path == normalized || t.path.startsWith("$normalized/")
-            } && b.none { f -> t.folder == f || t.path.startsWith("$f/") }
-        }
+    val tracks: StateFlow<List<Track>> = combine(all, blocked) { a, b ->
+        a.filter { t -> b.none { f -> t.folder == f || t.folder.startsWith(f + "/") } }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     val allByPath: StateFlow<Map<String, Track>> =
@@ -63,7 +58,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val list = withContext(Dispatchers.IO) {
-                    runCatching { Library.scan(getApplication()) }.getOrDefault(emptyList())
+                    runCatching { Library.scan(getApplication(), musicFolders.value) }.getOrDefault(emptyList())
                 }
                 all.value = list
             } finally {
@@ -91,6 +86,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val next = musicFolders.value - path
         store.musicFolders = next
         musicFolders.value = next
+        refresh()
     }
 
     fun completeSetup() {

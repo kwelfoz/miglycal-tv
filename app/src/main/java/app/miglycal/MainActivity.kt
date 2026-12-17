@@ -1,56 +1,59 @@
 package app.miglycal
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.core.content.ContextCompat
 import app.miglycal.ui.MiglycalApp
 
 class MainActivity : ComponentActivity() {
     private val vm: AppViewModel by viewModels()
-    private var hasPerm by mutableStateOf(false)
-
-    private val askPerms =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { checkPerm() }
-
-    private val audioPerm: String
-        get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
-        else Manifest.permission.READ_EXTERNAL_STORAGE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        enableEdgeToEdge(statusBarStyle = dark, navigationBarStyle = dark)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        window.setBackgroundDrawableResource(android.R.color.black)
         vm.player.connect()
-        checkPerm()
-        setContent { MiglycalApp(vm, hasPerm) { request() } }
+        setContent {
+            // Storage access is granted per folder through Android's SAF picker.
+            MiglycalApp(vm, hasPermission = true, requestPermission = {})
+        }
     }
 
-    override fun onResume() {
-        super.onResume()
-        checkPerm()
-    }
-
-    private fun checkPerm() {
-        val ok = ContextCompat.checkSelfPermission(this, audioPerm) == PackageManager.PERMISSION_GRANTED
-        if (ok && !hasPerm) vm.refresh()
-        hasPerm = ok
-    }
-
-    private fun request() {
-        val list = mutableListOf(audioPerm)
-        if (Build.VERSION.SDK_INT >= 33) list += Manifest.permission.POST_NOTIFICATIONS
-        if (Build.VERSION.SDK_INT < 30) list += Manifest.permission.WRITE_EXTERNAL_STORAGE
-        askPerms.launch(list.toTypedArray())
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+            KeyEvent.KEYCODE_HEADSETHOOK -> {
+                vm.player.toggle()
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_PLAY -> {
+                if (!vm.player.state.value.playing) vm.player.toggle()
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> {
+                if (vm.player.state.value.playing) vm.player.toggle()
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_NEXT -> {
+                vm.player.next()
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
+                vm.player.prev()
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_REWIND -> {
+                vm.player.seekTo((vm.player.position() - 10_000L).coerceAtLeast(0L))
+                return true
+            }
+            KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
+                vm.player.seekTo(vm.player.position() + 10_000L)
+                return true
+            }
+        }
+        // D-pad, OK and Back are left to Compose / Android's normal focus system.
+        return super.onKeyDown(keyCode, event)
     }
 }

@@ -9,11 +9,11 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.miglycal"
+        applicationId = "app.miglycal.tv"
         minSdk = 26
         targetSdk = 35
         versionCode = 128
-        versionName = "1.2.8-preview"
+        versionName = "1.0.0-tv"
     }
 
     signingConfigs {
@@ -77,6 +77,13 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.4.1")
     implementation("androidx.media3:media3-session:1.4.1")
     implementation("androidx.media3:media3-common:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")
+    implementation("androidx.media3:media3-exoplayer-rtsp:1.4.1")
+
+    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("eu.agno3.jcifs:jcifs-ng:2.1.10")
+    implementation("org.slf4j:slf4j-android:1.7.36")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
 

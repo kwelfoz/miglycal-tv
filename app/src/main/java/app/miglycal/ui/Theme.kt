@@ -16,30 +16,27 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 
-/** Paletas selecionáveis nas definições. */
+/** Quatro cores de destaque da edição TV. */
 enum class Accent(val key: String, val label: String, val color: Color) {
-    GREEN("green", "verde", Color(0xFF55E67A)),
-    YELLOW("yellow", "amarelo", Color(0xFFF4D03F)),
-    ORANGE("orange", "laranja", Color(0xFFFF9F43)),
-    RED("red", "vermelho", Color(0xFFFF5F5F));
+    GREEN("green", "verde-mosgo", Color(0xFF78945A)),
+    YELLOW("yellow", "amarelo", Color(0xFFD8B34A)),
+    RED("red", "vermelho-bordo", Color(0xFF984A5B)),
+    BLUE("blue", "azul-mar", Color(0xFF438D9A));
 
     companion object {
         fun from(key: String) = entries.firstOrNull { it.key == key } ?: GREEN
     }
 }
 
-/**
- * Paleta derivada do acento: fundo quase preto com um toque do acento (superfícies
- * tonais ao estilo Material You) e texto/linhas em tons do acento (estilo terminal).
- */
+/** OLED black base, with very restrained accent-tinted surfaces. */
 @Immutable
 class Pal(val accent: Color) {
-    val bg: Color = lerp(Color(0xFF080908), accent, 0.025f)
-    val surface: Color = lerp(bg, accent, 0.07f)
-    val surfaceHi: Color = lerp(bg, accent, 0.13f)
-    val line: Color = lerp(bg, accent, 0.30f)
-    val dim: Color = lerp(bg, accent, 0.62f)
-    val text: Color = lerp(Color(0xFFEDEDED), accent, 0.16f)
+    val bg: Color = Color.Black
+    val surface: Color = Color(0xFF080A09)
+    val surfaceHi: Color = Color(0xFF111411)
+    val line: Color = lerp(Color(0xFF101010), accent, 0.32f)
+    val dim: Color = Color(0xFF8A918B)
+    val text: Color = Color(0xFFEDEFEA)
 }
 
 val LocalPal = staticCompositionLocalOf { Pal(Accent.GREEN.color) }
@@ -50,9 +47,9 @@ fun MiglycalTheme(accent: Color, language: String, content: @Composable () -> Un
     val pal = remember(accent) { Pal(accent) }
     val scheme = darkColorScheme(
         primary = pal.accent,
-        onPrimary = pal.bg,
+        onPrimary = Color.Black,
         secondary = pal.accent,
-        onSecondary = pal.bg,
+        onSecondary = Color.Black,
         background = pal.bg,
         onBackground = pal.text,
         surface = pal.surface,
@@ -67,7 +64,6 @@ fun MiglycalTheme(accent: Color, language: String, content: @Composable () -> Un
         surfaceContainerHigh = pal.surfaceHi,
         surfaceContainerHighest = pal.surfaceHi,
     )
-    // Raio zero mantém o aspeto quadrado/terminal, usando o tipo esperado por Material3.
     val sharp = Shapes(
         extraSmall = RoundedCornerShape(0.dp),
         small = RoundedCornerShape(0.dp),
