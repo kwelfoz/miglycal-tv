@@ -12,8 +12,8 @@ android {
         applicationId = "app.miglycal.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 129
-        versionName = "1.0.1-tv"
+        versionCode = 130
+        versionName = "1.0.2-tv"
     }
 
     signingConfigs {
