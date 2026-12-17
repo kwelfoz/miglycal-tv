@@ -17,7 +17,7 @@ import java.util.Collections
 private class SmbDataSource : DataSource {
     private var file: SmbRandomAccessFile? = null
     private var uri: Uri? = null
-    private var remaining: Long = C.LENGTH_UNSET
+    private var remaining: Long = C.LENGTH_UNSET.toLong()
     private val listeners = mutableListOf<TransferListener>()
 
     override fun addTransferListener(transferListener: TransferListener) {
@@ -38,7 +38,7 @@ private class SmbDataSource : DataSource {
             opened.seek(dataSpec.position)
             file = opened
             uri = dataSpec.uri
-            remaining = if (dataSpec.length != C.LENGTH_UNSET) dataSpec.length
+            remaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) dataSpec.length
             else (total - dataSpec.position).coerceAtLeast(0L)
             return remaining
         } catch (error: Exception) {
@@ -53,14 +53,14 @@ private class SmbDataSource : DataSource {
         if (length == 0) return 0
         if (remaining == 0L) return C.RESULT_END_OF_INPUT
         val active = file ?: throw IOException("A origem SMB não está aberta.")
-        val requested = if (remaining == C.LENGTH_UNSET) length else minOf(length.toLong(), remaining).toInt()
+        val requested = if (remaining == C.LENGTH_UNSET.toLong()) length else minOf(length.toLong(), remaining).toInt()
         val count = try {
             active.read(buffer, offset, requested)
         } catch (error: Exception) {
             throw IOException("Falha ao ler o ficheiro SMB.", error)
         }
         if (count < 0) return C.RESULT_END_OF_INPUT
-        if (remaining != C.LENGTH_UNSET) remaining -= count.toLong()
+        if (remaining != C.LENGTH_UNSET.toLong()) remaining -= count.toLong()
         return count
     }
 
@@ -72,7 +72,7 @@ private class SmbDataSource : DataSource {
         val active = file
         file = null
         uri = null
-        remaining = C.LENGTH_UNSET
+        remaining = C.LENGTH_UNSET.toLong()
         try {
             active?.close()
         } catch (error: Exception) {
